@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#12141f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Charades Night</title>
+<meta name="claude:search" content="A phone party game of charades for teams. Pick categories and a turn timer, then act out words or hold the phone to your forehead and tilt to score. Dark game screens with big white word cards, team scoreboards and a winner screen with confetti. Similar to a heads-up style guessing game.">
+<style>
+:root{--bg:#12141f;--panel:#1d2133;--line:#2e3450;--muted:#8d95b0;--txt:#f4f6ff;--gold:#ffb627;--green:#22c55e;--red:#ef4444;--blue:#3b82f6;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+input,textarea{-webkit-user-select:text;user-select:text;font:inherit}
+.screen{display:none;position:fixed;inset:0;flex-direction:column;padding:calc(16px + var(--safe-t)) 16px calc(16px + var(--safe-b));overflow-y:auto;gap:14px}
+.screen.on{display:flex}
+.center{align-items:center;justify-content:center;text-align:center}
+h1{margin:0;font-size:2.4rem;font-weight:900;letter-spacing:-.5px;line-height:1.05}
+h1 em{font-style:normal;color:var(--gold)}
+h2{margin:0;font-size:.8rem;text-transform:uppercase;letter-spacing:2px;color:var(--muted);font-weight:700}
+.hdr{display:flex;align-items:center;gap:10px}
+.hdr h3{margin:0;font-size:1.35rem;flex:1}
+.back{background:var(--panel);width:44px;height:44px;border-radius:12px;font-size:1.3rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
+.btn{border-radius:16px;font-weight:800;font-size:1.15rem;padding:16px 20px;width:100%;transition:transform .08s}
+.btn:active{transform:scale(.97)}
+.gold{background:var(--gold);color:#1a1300}.green{background:var(--green);color:#fff}.red{background:var(--red);color:#fff}
+.dark{background:var(--panel);border:1px solid var(--line)}.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
+.big{font-size:1.4rem;padding:20px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:#262b42;border:2px solid var(--line);padding:9px 14px;border-radius:999px;font-size:.95rem;font-weight:600}
+.chip.on{background:var(--gold);border-color:var(--gold);color:#1a1300}
+.chip small{opacity:.65;font-weight:500}
+.setting{display:flex;flex-direction:column;gap:10px}
+.setting+.setting{margin-top:18px}
+.lbl{display:flex;justify-content:space-between;align-items:baseline}
+.lbl b{font-size:1rem}.lbl span{color:var(--muted);font-size:.85rem}
+.stepper{display:flex;align-items:center;gap:10px}
+.stepper button{width:56px;height:56px;border-radius:14px;background:#262b42;border:1px solid var(--line);font-size:1.6rem;font-weight:800}
+.stepper output{flex:1;text-align:center;font-size:2rem;font-weight:900;font-variant-numeric:tabular-nums}
+.toggle{display:flex;justify-content:space-between;align-items:center;padding:4px 0;gap:12px}
+.toggle div{flex:1}.toggle small{display:block;color:var(--muted);font-size:.82rem;margin-top:2px}
+.sw{width:52px;height:30px;border-radius:15px;background:#3a4060;position:relative;flex:none;transition:.2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s}
+.sw.on{background:var(--green)}.sw.on::after{left:25px}
+.team{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:14px;background:#171a2a;border-left:6px solid}
+.team input,.inp{background:#12141f;border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--txt);width:100%;font-size:1rem}
+.team input.name{font-weight:800}
+textarea.inp{min-height:220px;resize:vertical}
+.tiny{font-size:.82rem;color:var(--muted)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{background:#262b42;border:2px solid var(--line);border-radius:14px;padding:12px 8px;text-align:center;font-weight:700}
+.seg button small{display:block;font-weight:500;color:var(--muted);font-size:.78rem;margin-top:3px}
+.seg button.on{border-color:var(--gold);background:#2d2a1c}
+.logo{font-size:4.5rem;line-height:1}
+.home-btns{width:100%;max-width:420px;display:flex;flex-direction:column;gap:10px}
+/* scores */
+.scores{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;width:100%}
+.sc{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:6px 14px;min-width:90px;text-align:center}
+.sc span{font-size:.8rem;font-weight:700}.sc b{display:block;font-size:1.7rem;font-variant-numeric:tabular-nums}
+.sc.now{border-width:3px}
+.huge{font-size:clamp(2.4rem,11vw,4.5rem);font-weight:900;line-height:1.05}
+/* play */
+#play{padding:calc(10px + var(--safe-t)) 12px calc(12px + var(--safe-b));gap:10px}
+.pbar{display:flex;align-items:center;justify-content:space-between}
+#clock{font-size:3.2rem;font-weight:900;font-variant-numeric:tabular-nums;line-height:1}
+#clock.low{color:var(--red);animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.1)}}
+.tbar{height:6px;background:#262b42;border-radius:3px;overflow:hidden}
+.tbar i{display:block;height:100%;background:var(--gold);transition:width .25s linear}
+#wcard{flex:1;background:#fff;color:#12141f;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;position:relative;touch-action:none;transition:transform .2s}
+#wcard .cat{font-size:.85rem;letter-spacing:3px;text-transform:uppercase;font-weight:800;color:#8a8fa5}
+#wcard .word{font-size:clamp(2.2rem,11vw,4.6rem);font-weight:900;line-height:1.05;margin-top:10px;word-break:break-word}
+#wcard .emo{font-size:5rem;line-height:1}
+#wcard .diff{position:absolute;top:14px;right:14px;font-size:.75rem;font-weight:800;padding:4px 10px;border-radius:10px}
+#wcard .hint{position:absolute;bottom:12px;font-size:.8rem;color:#9aa0b5;font-weight:600}
+.d1{background:#dcfce7;color:#15803d}.d2{background:#fef3c7;color:#a16207}.d3{background:#fee2e2;color:#b91c1c}
+#wcard.hid .word,#wcard.hid .cat,#wcard.hid .emo{filter:blur(24px)}
+#wcard.fg{animation:fg .35s}#wcard.fr{animation:fr .35s}
+@keyframes fg{0%{box-shadow:0 0 0 24px rgba(34,197,94,.75)}}
+@keyframes fr{0%{box-shadow:0 0 0 24px rgba(239,68,68,.75)}}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.acts .btn{font-size:1.4rem;padding:22px 8px}
+.minibar{display:flex;gap:8px}.minibar .btn{padding:10px;font-size:.95rem}
+#paused{position:absolute;inset:0;background:rgba(18,20,31,.92);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;border-radius:24px;color:#fff}
+#paused.on{display:flex}
+/* forehead */
+#fh{background:#000;padding:0}
+#fh .fwrap{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:background .2s;text-align:center;padding:20px}
+#fh .fword{font-size:clamp(2.6rem,12vmin,6rem);font-weight:900;line-height:1.05;word-break:break-word}
+#fh .fcat{font-size:1rem;letter-spacing:3px;text-transform:uppercase;color:#aab;font-weight:800;margin-bottom:8px}
+#fh .fclock{position:absolute;top:calc(10px + var(--safe-t));left:50%;transform:translateX(-50%);font-size:2rem;font-weight:900;font-variant-numeric:tabular-nums}
+#fh .fclock.low{color:var(--red)}
+#fh .fpts{position:absolute;top:calc(12px + var(--safe-t));right:16px;font-weight:900;font-size:1.4rem;color:var(--green)}
+#fh .fbtns{position:absolute;bottom:calc(8px + var(--safe-b));left:8px;right:8px;display:flex;justify-content:space-between;opacity:.35}
+#fh .fbtns button{background:#222;padding:10px 16px;border-radius:12px;font-weight:700}
+#fh .fpause{position:absolute;top:calc(10px + var(--safe-t));left:12px;background:#222;border-radius:10px;padding:8px 12px;opacity:.5}
+#fh.good .fwrap{background:var(--green)}#fh.pass .fwrap{background:#f59e0b}
+/* overlays */
+#cd{position:fixed;inset:0;background:var(--bg);z-index:50;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px}
+#cd.on{display:flex}
+#cd b{font-size:9rem;font-weight:900;color:var(--gold);animation:pop .9s}
+@keyframes pop{0%{transform:scale(2);opacity:0}30%{transform:scale(1);opacity:1}}
+.toast{position:fixed;left:50%;bottom:calc(24px + var(--safe-b));transform:translateX(-50%);background:#000c;padding:12px 18px;border-radius:12px;z-index:90;font-weight:600;display:none}
+/* review */
+.ritem{display:flex;justify-content:space-between;align-items:center;background:var(--panel);border:2px solid;padding:12px 14px;border-radius:12px;font-size:1.1rem;font-weight:600}
+.ritem.ok{border-color:var(--green)}.ritem.no{border-color:var(--red);opacity:.7}
+.ritem small{font-weight:800;font-size:.8rem}
+.ok small{color:var(--green)}.no small{color:var(--red)}
+.list{display:flex;flex-direction:column;gap:8px}
+table{width:100%;border-collapse:collapse}td{padding:10px 6px;border-bottom:1px solid var(--line)}td:last-child{text-align:right;font-weight:900;font-size:1.3rem}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:80}
+.rules p{line-height:1.5;margin:0 0 12px}.rules b{color:var(--gold)}
+.foot{margin-top:auto}
+@media (orientation:landscape) and (max-height:500px){
+  #play .acts .btn{padding:14px 8px}
+  #wcard .word{font-size:clamp(2rem,8vw,3.6rem)}
+  #clock{font-size:2.4rem}
+}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<section class="screen center on" id="home">
+  <div class="logo">🎭</div>
+  <h1>Charades<br><em>Night</em></h1>
+  <p class="tiny" id="homeSub" style="margin:0 0 8px"></p>
+  <div class="home-btns">
+    <button class="btn gold big" id="resumeBtn" style="display:none" onclick="resumeGame()">▶ RESUME GAME</button>
+    <button class="btn gold big" id="newBtn" onclick="startGame()">▶ NEW GAME</button>
+    <button class="btn dark" onclick="openSettings()">⚙️ Settings</button>
+    <button class="btn dark" onclick="openWords()">✏️ My words</button>
+    <button class="btn ghost" onclick="show('rules')">How to play</button>
+  </div>
+</section>
+
+<!-- SETTINGS -->
+<section class="screen" id="settings">
+  <div class="hdr"><button class="back" onclick="closeSettings()">←</button><h3>Settings</h3></div>
+
+  <div class="card setting">
+    <h2>Game mode</h2>
+    <div class="seg" id="modeSeg">
+      <button data-mode="act">🎭 Act it out<small>Actor reads, team guesses</small></button>
+      <button data-mode="head">🤳 Forehead<small>Phone on head, tilt to score</small></button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="setting">
+      <div class="lbl"><b>Turn timer</b><span>per team, per turn</span></div>
+      <div class="stepper"><button onclick="stepTime(-15)">−</button><output id="timeOut">1:30</output><button onclick="stepTime(15)">+</button></div>
+      <div class="row" id="timePresets"></div>
+    </div>
+    <div class="setting">
+      <div class="lbl"><b>Game ends</b><span id="goalHint"></span></div>
+      <div class="seg" id="endSeg">
+        <button data-end="points">First to points</button>
+        <button data-end="rounds">Set rounds</button>
+      </div>
+      <div class="stepper"><button onclick="stepGoal(-1)">−</button><output id="goalOut">15</output><button onclick="stepGoal(1)">+</button></div>
+    </div>
+  </div>
+
+  <div class="card setting">
+    <div class="lbl"><b>Teams</b><span>players take turns acting</span></div>
+    <div class="row" id="teamCountRow"></div>
+    <div class="list" id="teamEdit"></div>
+  </div>
+
+  <div class="card setting">
+    <div class="lbl"><b>Categories</b><span id="poolCount"></span></div>
+    <div class="row" id="catRow"></div>
+    <div class="lbl" style="margin-top:8px"><b>Difficulty</b></div>
+    <div class="row" id="diffRow"></div>
+  </div>
+
+  <div class="card">
+    <div class="toggle"><div>Skips cost a point<small>Stops people skipping every hard one</small></div><button class="sw" data-opt="skipPenalty"></button></div>
+    <div class="toggle"><div>Steal round<small>When time runs out, another team can steal the last word</small></div><button class="sw" data-opt="steal"></button></div>
+    <div class="toggle"><div>Skip limit (3 per turn)<small>Max three skips each turn</small></div><button class="sw" data-opt="skipLimit"></button></div>
+    <div class="toggle"><div>Sound<small>Ticks in the last 5 seconds and a buzzer</small></div><button class="sw" data-opt="sound"></button></div>
+    <div class="toggle"><div>Vibrate</div><button class="sw" data-opt="vibrate"></button></div>
+  </div>
+  <button class="btn gold big" onclick="closeSettings()">Save</button>
+</section>
+
+<!-- MY WORDS -->
+<section class="screen" id="words">
+  <div class="hdr"><button class="back" onclick="saveWords()">←</button><h3>My words</h3></div>
+  <p class="tiny" style="margin:0">One per line. Family names, inside jokes, whatever you want. They show up as the <b>My words</b> category and are saved on this phone.</p>
+  <textarea class="inp" id="wordsBox" placeholder="Grandpa snoring&#10;Bennett's T-ball swing&#10;Dad at the Tim Hortons drive-thru"></textarea>
+  <button class="btn gold" onclick="saveWords()">Save words</button>
+  <button class="btn ghost" onclick="resetUsed()">Reset word history (allow repeats again)</button>
+</section>
+
+<!-- RULES -->
+<section class="screen" id="rules">
+  <div class="hdr"><button class="back" onclick="show('home')">←</button><h3>How to play</h3></div>
+  <div class="card rules">
+    <p><b>🎭 Act it out:</b> one player from the team holds the phone and acts out the word. No talking, no sounds, no pointing at things in the room. Tap <b>Got it</b> or <b>Skip</b>, or swipe the card right or left. Hold the card to hide it from peekers.</p>
+    <p><b>🤳 Forehead:</b> the guesser holds the phone sideways on their forehead, screen facing the room. Their team acts or gives clues. <b>Tilt down</b> when you guess it, <b>tilt up</b> to pass.</p>
+    <p><b>Turns:</b> teams take turns. Actors rotate inside each team so everyone gets a go. The game only ends after a full round, so every team gets the same number of turns.</p>
+    <p><b>After each turn</b> you can tap any word to fix a mistake before the points count.</p>
+    <p><b>Hand signals:</b> fingers up = number of words · fingers on forearm = which syllable · hand to ear = sounds like · crank a camera = movie · open book = book · box shape = TV show · point at nose = you got it.</p>
+  </div>
+</section>
+
+<!-- READY -->
+<section class="screen center" id="ready">
+  <div class="scores" id="readyScores"></div>
+  <h2 id="roundLbl"></h2>
+  <div class="huge" id="readyTeam"></div>
+  <div style="font-size:1.25rem"><span class="tiny" id="actorLbl">Actor</span><br><b id="readyActor" style="font-size:1.8rem"></b></div>
+  <p class="tiny" id="readyTip" style="max-width:340px"></p>
+  <div class="home-btns">
+    <button class="btn green big" onclick="beginTurn()">I'M READY</button>
+    <button class="btn ghost" onclick="nextActor()">Different actor</button>
+    <button class="btn ghost" onclick="quitToHome()">Pause game & go home</button>
+  </div>
+</section>
+
+<!-- PLAY: ACT -->
+<section class="screen" id="play">
+  <div class="pbar">
+    <b id="pTeam" style="font-size:1.1rem"></b>
+    <div id="clock">90</div>
+    <b id="pPts" style="font-size:1.4rem;color:var(--green)">+0</b>
+  </div>
+  <div class="tbar"><i id="tbarFill" style="width:100%"></i></div>
+  <div id="wcard">
+    <div class="diff" id="cDiff"></div>
+    <div class="emo" id="cEmo"></div>
+    <div class="cat" id="cCat"></div>
+    <div class="word" id="cWord"></div>
+    <div class="hint" id="cHint">swipe → got it · ← skip · hold to hide</div>
+    <div id="paused"><div class="huge">Paused</div><button class="btn gold" style="width:auto;padding:14px 30px" onclick="togglePause()">Resume</button><button class="btn ghost" style="width:auto" onclick="endTurnEarly()">End turn now</button></div>
+  </div>
+  <div class="acts">
+    <button class="btn red" id="skipBtn" onclick="mark(false)">✖ SKIP</button>
+    <button class="btn green" onclick="mark(true)">✔ GOT IT</button>
+  </div>
+  <div class="minibar">
+    <button class="btn ghost" onclick="togglePause()">⏸ Pause</button>
+    <button class="btn ghost" onclick="addTime()">+15s</button>
+  </div>
+</section>
+
+<!-- PLAY: FOREHEAD -->
+<section class="screen" id="fh">
+  <div class="fwrap" id="fwrap">
+    <div class="fcat" id="fCat"></div>
+    <div class="fword" id="fWord"></div>
+  </div>
+  <button class="fpause" onclick="togglePause()">⏸</button>
+  <div class="fclock" id="fClock"></div>
+  <div class="fpts" id="fPts">+0</div>
+  <div class="fbtns"><button onclick="mark(false)">Pass</button><button onclick="mark(true)">Correct</button></div>
+</section>
+
+<!-- STEAL -->
+<section class="screen center" id="steal">
+  <h2>Time's up · steal chance</h2>
+  <div class="huge" id="stealWord" style="color:var(--gold)"></div>
+  <p>Did another team shout out the last word?</p>
+  <div class="home-btns" id="stealBtns"></div>
+  <div class="home-btns"><button class="btn ghost" onclick="toReview()">Nobody got it</button></div>
+</section>
+
+<!-- REVIEW -->
+<section class="screen" id="review">
+  <h2 style="text-align:center">Turn over · tap a word to fix it</h2>
+  <div class="huge" id="revPts" style="text-align:center"></div>
+  <div class="list" id="revList"></div>
+  <div class="foot"><button class="btn gold big" onclick="confirmTurn()">NEXT TEAM ▶</button></div>
+</section>
+
+<!-- OVER -->
+<section class="screen center" id="over">
+  <h2>Winner</h2>
+  <div class="huge" id="winner"></div>
+  <div class="card" style="width:100%;max-width:440px"><table id="finalTbl"></table></div>
+  <div class="card" style="width:100%;max-width:440px;text-align:left" id="awards"></div>
+  <div class="home-btns">
+    <button class="btn gold big" onclick="startGame()">REMATCH</button>
+    <button class="btn dark" onclick="show('home');renderHome()">Home</button>
+  </div>
+</section>
+
+<div id="cd"><span class="tiny" id="cdTxt"></span><b id="cdNum">3</b></div>
+<canvas id="confetti"></canvas>
+<div class="toast" id="toast"></div>
+
+<script>
+const BANK = {
+  "Actions": {
+    e:"Sleeping|Swimming|Running|Jumping|Dancing|Crying|Laughing|Eating|Drinking|Sneezing|Clapping|Waving|Brushing teeth|Reading|Writing|Singing|Driving|Sweeping|Throwing a ball|Kicking a ball|Climbing|Crawling|Hopping|Yawning|Fishing|Painting|Cooking|Hugging|Skipping|Walking a dog|Riding a bike|Taking a shower|Washing hands|Combing hair|Blowing a kiss",
+    m:"Mowing the lawn|Changing a diaper|Shoveling snow|Taking a selfie|Hammering a nail|Doing push-ups|Flying a kite|Surfing|Making pizza|Tightrope walking|Milking a cow|Chopping wood|Ice skating|Rowing a boat|Blowing bubbles|Juggling|Skydiving|Bowling|Golfing|Washing the car|Folding laundry|Ironing a shirt|Rock climbing|Waterskiing|Lifting weights|Putting on makeup|Tying a tie|Making the bed|Parallel parking|Changing a tire|Doing the dishes|Walking on ice|Carving a pumpkin|Building a sandcastle|Trying on shoes|Jump-starting a car|Playing the drums|Walking in high heels|Hailing a taxi|Catching a fly",
+    h:"Assembling IKEA furniture|Stepping on a Lego|Getting a brain freeze|Losing your keys|Being stuck in traffic|Sleepwalking|Running late for work|Wrapping a present|Untangling Christmas lights|Stubbing your toe|Getting a paper cut|Going through airport security|Proposing marriage|Doing taxes|Waiting for a bus in the rain|Trying to find Wi-Fi|Escaping a bee|Taking a group photo|Defusing a bomb|Herding cats|Walking on hot sand|Jumping into cold water|Forgetting someone's name|Giving a cat a bath|Picking a lock|Moonwalking|Sneaking a cookie|Having a pillow fight|Doing the floss dance|Hiccuping"
+  },
+  "Animals": {
+    e:"Dog|Cat|Fish|Bird|Horse|Cow|Pig|Chicken|Duck|Frog|Snake|Monkey|Elephant|Lion|Tiger|Bear|Bunny|Kangaroo|Penguin|Giraffe|Shark|Turtle|Spider|Butterfly|Owl|Mouse|Sheep|Goat|Crab|Dinosaur",
+    m:"Flamingo|Gorilla|Octopus|Squirrel|Lobster|Moose|Bat|Seal|Camel|Zebra|Crocodile|Peacock|Woodpecker|Jellyfish|Skunk|Porcupine|Raccoon|Beaver|Hippo|Rhino|Sloth|Koala|Eagle|Bee|Mosquito|Snail|Worm|Ostrich|Walrus|Dolphin|Whale|Chameleon|Scorpion|Bulldog",
+    h:"Platypus|Armadillo|Narwhal|Praying mantis|Hermit crab|Anteater|Pufferfish|Meerkat|Hummingbird|Electric eel|Tasmanian devil|Starfish|Firefly|Hyena|Vulture|Stingray|Seahorse|Mole|Llama spitting|Leaping salmon|Ant colony|Caterpillar becoming a butterfly|Groundhog|Bloodhound|Goose chasing someone"
+  },
+  "Jobs": {
+    e:"Firefighter|Police officer|Doctor|Teacher|Chef|Pilot|Farmer|Dentist|Nurse|Mail carrier|Clown|Magician|Astronaut|Lifeguard|Baker|Bus driver|Singer|Cowboy|Pirate|Builder",
+    m:"Electrician|Plumber|Mechanic|Hairdresser|Referee|Waiter|Photographer|Lumberjack|Garbage collector|Construction worker|Painter|Taxi driver|Scientist|Librarian|Cashier|Dog walker|Zookeeper|Fisherman|Surgeon|DJ|Ballerina|Soldier|Judge|Weatherman|Mime",
+    h:"Orchestra conductor|Robot programmer|Air traffic controller|Bomb squad|Lion tamer|Window washer on a skyscraper|Auctioneer|Sign language interpreter|Stunt double|Tattoo artist|Crossing guard|Personal trainer|Beekeeper|Welder|Blacksmith|Puppeteer|Tightrope walker|Archaeologist|Real estate agent|Sports commentator|Barista|Brain surgeon|Bodyguard|Yoga instructor|Ventriloquist"
+  },
+  "Things": {
+    e:"Toaster|Umbrella|Phone|TV|Car|Train|Airplane|Boat|Ball|Book|Chair|Bed|Clock|Door|Lamp|Pizza|Ice cream|Hot dog|Banana|Snowman|Rocket|Kite|Balloon|Camera|Scissors|Guitar|Piano|Hammer|Bicycle|Sandwich",
+    m:"Vacuum cleaner|Washing machine|Lawn mower|Trampoline|Roller coaster|Helicopter|Alarm clock|Hair dryer|Ceiling fan|Microwave|Volcano|Hot air balloon|Ferris wheel|Campfire|Treadmill|Slingshot|Chainsaw|Popcorn|Video game|Escalator|Tornado|Fire hydrant|Traffic light|Elevator|Submarine|Spaghetti|Jack-in-the-box|Remote control|Stapler|Hockey puck|Garden hose|Paper airplane|Toilet|Selfie stick|Skateboard",
+    h:"Lava lamp|Rubik's cube|Magic 8-ball|Slinky|Whoopee cushion|Bubble wrap|Sprinkler|Revolving door|Vending machine|Smoke detector|Windshield wipers|Car wash|Pinball machine|Metal detector|Snow globe|Mouse trap|Cuckoo clock|Merry-go-round|Hourglass|Parachute|Pogo stick|Etch A Sketch|Wind turbine|Drawbridge|Jackhammer"
+  },
+  "Sports": {
+    e:"Hockey|Baseball|Basketball|Football|Soccer|Tennis|Swimming|Boxing|Skiing|Running|Golf|Bowling|Karate|Dancing|Skating",
+    m:"Wrestling|Archery|Snowboarding|Volleyball|Gymnastics|Curling|Weightlifting|Diving|Ping pong|Darts|Skateboarding|Surfing|Badminton|Fencing|Horse racing|Lacrosse|Rowing|Cycling|Rock climbing|Water polo",
+    h:"Synchronized swimming|Pole vault|Hurdles|Javelin|Shot put|Bobsled|Ski jumping|Sumo wrestling|Rhythmic gymnastics|Figure skating|Rodeo|Cricket|Triathlon|Biathlon|Limbo|Hammer throw|Arm wrestling|Tug of war|Penalty shootout|Hail Mary pass"
+  },
+  "Movies & TV": {
+    e:"Frozen|Toy Story|Finding Nemo|The Lion King|Shrek|Cars|Spider-Man|Batman|Superman|Star Wars|Jaws|Ghostbusters|Paw Patrol|Bluey|SpongeBob|Minions|Moana|Aladdin|Harry Potter|Jurassic Park",
+    m:"Titanic|Home Alone|The Wizard of Oz|Rocky|Top Gun|Back to the Future|E.T.|The Incredibles|Monsters, Inc.|Up|Inside Out|Ratatouille|Kung Fu Panda|Zootopia|The Avengers|Iron Man|Mission Impossible|Pirates of the Caribbean|The Karate Kid|Indiana Jones|Mrs. Doubtfire|Elf|The Grinch|Night at the Museum|The Simpsons",
+    h:"The Matrix|Forrest Gump|Jumanji|Gladiator|Edward Scissorhands|Cast Away|Groundhog Day|The Sound of Music|Twister|Speed|Free Willy|Honey, I Shrunk the Kids|Planet of the Apes|The Mask|Dirty Dancing|Ace Ventura|Happy Gilmore|The Shining|Breaking Bad|Stranger Things|Ted Lasso|Survivor|Wheel of Fortune|Family Feud|The Office"
+  },
+  "Characters": {
+    e:"Santa Claus|Easter Bunny|Tooth Fairy|Mermaid|Superhero|Princess|Pirate|Ghost|Zombie|Vampire|Witch|Robot|Alien|Cowboy|Ninja|Knight|Dragon|Monster|Wizard|Snow White",
+    m:"Frankenstein|Mummy|Werewolf|Elvis|Sherlock Holmes|Tarzan|Dracula|Cinderella|Peter Pan|Captain Hook|Pinocchio|Robin Hood|King Kong|Godzilla|Bigfoot|Leprechaun|Cupid|Grim Reaper|Genie|Mad scientist",
+    h:"Medusa|Hercules|Abraham Lincoln|Albert Einstein|Charlie Chaplin|Statue of Liberty|Mona Lisa|The Thinker|Napoleon|Cleopatra|Rapunzel|Humpty Dumpty|Little Red Riding Hood|Jack and the Beanstalk|Goldilocks|The Headless Horseman|Rumpelstiltskin|Paul Bunyan|Sasquatch|Loch Ness Monster"
+  },
+  "Places": {
+    e:"Beach|Zoo|School|Farm|Hospital|Library|Park|Pool|Kitchen|Bathroom|Circus|Castle|Jungle|Desert|Moon|Space|Igloo|Camping|Playground|Restaurant",
+    m:"Haunted house|Movie theater|Airport|Gym|Car wash|Gas station|Bowling alley|Hair salon|Dentist office|Grocery store|Ice rink|Construction site|Fire station|Laundromat|Barbershop|Water park|Haunted forest|Pirate ship|Desert island|Volcano",
+    h:"Niagara Falls|Eiffel Tower|Great Wall of China|Leaning Tower of Pisa|Las Vegas|Mount Everest|North Pole|Bermuda Triangle|The Titanic|Hollywood|Antarctica|The Pyramids|Disney World|CN Tower|Times Square|Stonehenge|The Sahara|Atlantis|Area 51"
+  },
+  "Food": {
+    e:"Pizza|Spaghetti|Hamburger|Taco|Popcorn|Pancakes|Cereal|Apple|Watermelon|Corn on the cob|Hot chocolate|Cookies|Cupcake|Lollipop|French fries|Eggs|Soup|Bacon|Cheese|Grapes",
+    m:"Sushi|Lobster|Burrito|Cotton candy|Chewing gum|Sour candy|Hot sauce|Jell-O|Lemon|Onion|Corn dog|Pretzel|Milkshake|Nachos|Fondue|Shish kebab|Peanut butter sandwich|Caramel apple|Frozen pizza|Birthday cake",
+    h:"Eating wings|Spicy pepper challenge|Cracking a coconut|Sucking a lemon|Peeling an onion|Flipping a pancake|Tossing pizza dough|Opening a jar|Eating with chopsticks|Brain freeze slushie|All-you-can-eat buffet|Food fight|Mukbang|Making a smoothie|Cutting a watermelon"
+  },
+  "Christmas & Winter": {
+    e:"Santa|Reindeer|Snowman|Christmas tree|Present|Elf|Candy cane|Sled|Snowball|Mittens|Stocking|Cookies for Santa|Gingerbread man|Snowflake|Hot chocolate",
+    m:"Decorating the tree|Wrapping gifts|Building a snowman|Making snow angels|Ice fishing|Shovelling the driveway|Christmas carols|Ugly sweater|Mistletoe|Rudolph|Nutcracker|Frosty|Sleigh ride|Ice skating|Opening presents",
+    h:"Untangling lights|Re-gifting|Elf on the Shelf|Boxing Day sale|New Year's countdown|Slipping on black ice|Kissing under mistletoe|Santa stuck in the chimney|Fake smile at a bad gift|Polar bear dip|Christmas morning rush|Assembling a toy at 2am|Snow day|Car won't start in winter|Frozen tongue on a pole"
+  },
+  "Canada / Local": {
+    e:"Hockey|Moose|Beaver|Maple syrup|Snowstorm|Canoe|Poutine|Mountie|Tim Hortons|Ice fishing|Snowmobile|Toboggan|Goose|Canada Day",
+    m:"Zamboni|Curling|Double-double|Timbits|Scraping your windshield|Plugging in the block heater|Saying sorry|Portaging a canoe|Moose crossing|Bear spray|Ice road trucker|Polar bear swim|Cottage weekend|Lake effect snow|Ambassador Bridge|Border crossing|Black flies|Two-four|Stanley Cup",
+    h:"Sugar shack|Hockey fight|Penalty box|Hat trick|Wayne Gretzky|Terry Fox|Loonie|Toonie|Northern lights|Group of Seven|Snowbirds|Hydro bill|Line at the Beer Store|Winterlude|Calgary Stampede|Niagara wine tour|Construction season|Highway 401 traffic|Raptors parade|Muskoka chair"
+  },
+  "Kids": {
+    e:"🐯 Tiger|🤖 Robot|🦸 Superhero|🏴‍☠️ Pirate|👻 Ghost|👶 Baby crying|🚂 Train|✈️ Airplane|🌧️ Rain|🍦 Ice cream|👹 Monster|🎂 Birthday cake|👸 Princess|🐉 Dragon|🏎️ Race car|🐶 Puppy|🐱 Kitty|🐟 Fish|⚽ Ball|🧸 Teddy bear|🫧 Bubbles|🪥 Brushing teeth|😴 Sleeping|🍝 Eating spaghetti|❄️ Snowball fight|🦖 Dinosaur|🐰 Bunny hop|🐸 Frog jump|🚀 Rocket ship|🚒 Fire truck|🐘 Elephant|🐒 Monkey|🐍 Snake|🦆 Duck|🐻 Bear",
+    m:"🏰 Pillow fort|🤗 Tickle monster|🧊 Freeze tag|🪑 Musical chairs|🦆 Duck duck goose|🍋 Lemonade stand|🗺️ Treasure hunt|🦷 Tooth falling out|🎈 Losing a balloon|🥛 Spilling milk|⛄ Building a snowman|🏖️ Sandcastle|🐴 Riding a pony|🧦 Getting dressed|🥾 Putting on boots|🧼 Washing your face|🛝 Going down a slide|🎢 Roller coaster|🎨 Finger painting|🚌 School bus",
+    h:"🍬 Sneaking candy|😪 Pretending to sleep|😫 Tantrum in the store|🥦 Trying a new food|🧤 Losing your mitten|☔ Jumping in puddles|🎒 First day of school|🥔 Hot potato|🚦 Red light green light|🫏 Pin the tail on the donkey"
+  }
+};
+
+
+const DK = {1:"e",2:"m",3:"h"};
+const COLORS = ["#3b82f6","#ef4444","#22c55e","#a855f7"];
+const DEF_NAMES = ["Blue","Red","Green","Purple"];
+const $ = id => document.getElementById(id);
+const LS = { get(k,d){ try{ const v = localStorage.getItem("cn."+k); return v==null?d:JSON.parse(v);}catch(e){return d;} }, set(k,v){ try{ localStorage.setItem("cn."+k, JSON.stringify(v)); }catch(e){} }, del(k){ try{ localStorage.removeItem("cn."+k);}catch(e){} } };
+
+const DEFAULTS = {
+  mode:"act", time:90, end:"points", goal:15, rounds:5, teamCount:2,
+  teams:[{name:"Blue",players:""},{name:"Red",players:""},{name:"Green",players:""},{name:"Purple",players:""}],
+  cats: Object.keys(BANK).filter(c => c!=="Kids"), diffs:[1,2],
+  skipPenalty:false, steal:true, skipLimit:false, sound:true, vibrate:true
+};
+let S = Object.assign({}, DEFAULTS, LS.get("settings", {}));
+let MY = LS.get("mywords", []);
+let used = new Set(LS.get("used", []));
+let G = LS.get("game", null);
+const saveS = () => LS.set("settings", S);
+const saveG = () => G ? LS.set("game", G) : LS.del("game");
+
+function show(id){ document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id===id)); const el=$(id); if(el) el.scrollTop=0; }
+function toast(t){ const el=$("toast"); el.textContent=t; el.style.display="block"; clearTimeout(toast.t); toast.t=setTimeout(()=>el.style.display="none",1800); }
+const fmt = s => s>=60 ? Math.floor(s/60)+":"+String(s%60).padStart(2,"0") : String(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---------- word pool ---------- */
+function allCats(){ return Object.keys(BANK).concat(MY.length ? ["My words"] : []); }
+function pool(){
+  const out=[];
+  for (const c of S.cats){
+    if (c==="My words"){ MY.forEach(w => out.push({c, d:0, w})); continue; }
+    if (!BANK[c]) continue;
+    for (const d of S.diffs) BANK[c][DK[d]].split("|").forEach(w => out.push({c, d, w}));
+  }
+  return out;
+}
+function catCount(c){ if(c==="My words") return MY.length; let n=0; for(const d of S.diffs) n+=BANK[c][DK[d]].split("|").length; return n; }
+function draw(){
+  const p = pool();
+  if (!p.length) return {c:"", d:0, w:"Pick some categories!"};
+  let fresh = p.filter(x => !used.has(x.c+"|"+x.w) && !(G && G.recent && G.recent.includes(x.w)));
+  if (!fresh.length){ used.clear(); fresh = p; toast("All words used. Starting the deck over."); }
+  const pick = fresh[Math.floor(Math.random()*fresh.length)];
+  used.add(pick.c+"|"+pick.w); LS.set("used", [...used]);
+  return pick;
+}
+function splitEmoji(w){ const m = w.match(/^(\p{Extended_Pictographic}[\p{Extended_Pictographic}‍️\u{1F3FB}-\u{1F3FF}]*)\s+(.*)$/u); return m ? [m[1], m[2]] : ["", w]; }
+
+/* ---------- home ---------- */
+function renderHome(){
+  const has = G && !G.over;
+  $("resumeBtn").style.display = has ? "" : "none";
+  $("newBtn").className = has ? "btn dark" : "btn gold big";
+  $("newBtn").textContent = has ? "New game" : "▶ NEW GAME";
+  $("homeSub").textContent = `${S.mode==="act"?"Act it out":"Forehead"} · ${fmt(S.time)} turns · ${pool().length} words`;
+}
+
+/* ---------- settings ---------- */
+let settingsSnapshot=null;
+function openSettings(){ settingsSnapshot = JSON.stringify(S); renderSettings(); show("settings"); }
+function closeSettings(){ if(!pool().length){ toast("Pick at least one category"); return; } saveS(); renderHome(); show("home"); }
+function stepTime(d){ S.time = Math.max(15, Math.min(600, S.time + d)); renderSettings(); }
+function stepGoal(d){ if(S.end==="points") S.goal=Math.max(3,Math.min(100,S.goal+d)); else S.rounds=Math.max(1,Math.min(30,S.rounds+d)); renderSettings(); }
+function renderSettings(){
+  document.querySelectorAll("#modeSeg button").forEach(b => { b.classList.toggle("on", b.dataset.mode===S.mode); b.onclick=()=>{S.mode=b.dataset.mode; renderSettings();}; });
+  $("timeOut").textContent = fmt(S.time);
+  $("timePresets").innerHTML = "";
+  [60,90,120,180,240,300].forEach(t => { const b=document.createElement("button"); b.className="chip"+(S.time===t?" on":""); b.textContent=fmt(t); b.onclick=()=>{S.time=t; renderSettings();}; $("timePresets").appendChild(b); });
+  document.querySelectorAll("#endSeg button").forEach(b => { b.classList.toggle("on", b.dataset.end===S.end); b.onclick=()=>{S.end=b.dataset.end; renderSettings();}; });
+  $("goalOut").textContent = S.end==="points" ? S.goal+" pts" : S.rounds+" rounds";
+  $("goalHint").textContent = S.end==="points" ? "ends after the round someone reaches it" : "every team gets the same turns";
+  $("teamCountRow").innerHTML="";
+  [2,3,4].forEach(n => { const b=document.createElement("button"); b.className="chip"+(S.teamCount===n?" on":""); b.textContent=n+" teams"; b.onclick=()=>{S.teamCount=n; renderSettings();}; $("teamCountRow").appendChild(b); });
+  $("teamEdit").innerHTML="";
+  for(let i=0;i<S.teamCount;i++){
+    const t=S.teams[i], d=document.createElement("div"); d.className="team"; d.style.borderColor=COLORS[i];
+    d.innerHTML=`<input class="name" maxlength="18" placeholder="Team name" value="${esc(t.name)}"><input maxlength="120" placeholder="Players, comma separated (optional)" value="${esc(t.players)}">`;
+    const [a,b]=d.querySelectorAll("input"); a.oninput=()=>t.name=a.value; b.oninput=()=>t.players=b.value;
+    $("teamEdit").appendChild(d);
+  }
+  $("catRow").innerHTML="";
+  const cats = allCats();
+  const allB=document.createElement("button"); allB.className="chip"+(cats.every(c=>S.cats.includes(c))?" on":""); allB.textContent="All";
+  allB.onclick=()=>{ S.cats = cats.every(c=>S.cats.includes(c)) ? [] : cats.slice(); renderSettings(); }; $("catRow").appendChild(allB);
+  cats.forEach(c => { const b=document.createElement("button"); b.className="chip"+(S.cats.includes(c)?" on":""); b.innerHTML=`${esc(c)} <small>${catCount(c)}</small>`;
+    b.onclick=()=>{ S.cats = S.cats.includes(c) ? S.cats.filter(x=>x!==c) : S.cats.concat(c); renderSettings(); }; $("catRow").appendChild(b); });
+  $("diffRow").innerHTML="";
+  [[1,"Easy"],[2,"Medium"],[3,"Hard"]].forEach(([d,n]) => { const b=document.createElement("button"); b.className="chip"+(S.diffs.includes(d)?" on":""); b.textContent=n;
+    b.onclick=()=>{ if(S.diffs.includes(d)){ if(S.diffs.length>1) S.diffs=S.diffs.filter(x=>x!==d);} else S.diffs=S.diffs.concat(d); renderSettings(); }; $("diffRow").appendChild(b); });
+  $("poolCount").textContent = pool().length+" words in play";
+  document.querySelectorAll("[data-opt]").forEach(b => { b.classList.toggle("on", !!S[b.dataset.opt]); b.onclick=()=>{ S[b.dataset.opt]=!S[b.dataset.opt]; renderSettings(); }; });
+}
+
+/* ---------- my words ---------- */
+function openWords(){ $("wordsBox").value = MY.join("\n"); show("words"); }
+function saveWords(){
+  const had = MY.length;
+  MY = [...new Set($("wordsBox").value.split("\n").map(s=>s.trim()).filter(Boolean))].slice(0,500);
+  LS.set("mywords", MY);
+  if (MY.length && !had && !S.cats.includes("My words")) S.cats.push("My words");
+  if (!MY.length) S.cats = S.cats.filter(c=>c!=="My words");
+  saveS(); toast(MY.length+" custom words saved"); renderHome(); show("home");
+}
+function resetUsed(){ used.clear(); LS.set("used", []); toast("Word history cleared"); }
+
+/* ---------- game flow ---------- */
+function startGame(){
+  if(!pool().length){ toast("Pick some categories in Settings"); return; }
+  unlockAudio();
+  G = {
+    teams: Array.from({length:S.teamCount}, (_,i) => {
+      const t=S.teams[i]; const pl=t.players.split(",").map(s=>s.trim()).filter(Boolean);
+      return {name:(t.name||DEF_NAMES[i]).trim(), color:COLORS[i], players:pl, actor:0, score:0, got:0, skipped:0};
+    }),
+    turn:0, round:1, log:[], cur:null, left:S.time, over:false, recent:[], stats:{}, best:null
+  };
+  saveG(); toReady();
+}
+function resumeGame(){ unlockAudio(); toReady(); }
+function quitToHome(){ saveG(); renderHome(); show("home"); }
+function actorName(t){ return t.players.length ? t.players[t.actor % t.players.length] : null; }
+function renderScores(el){
+  el.innerHTML = G.teams.map((t,i)=>`<div class="sc ${i===G.turn?'now':''}" style="${i===G.turn?'border-color:'+t.color:''}"><span style="color:${t.color}">${esc(t.name)}</span><b>${t.score}</b></div>`).join("");
+}
+function toReady(){
+  const t=G.teams[G.turn];
+  renderScores($("readyScores"));
+  $("roundLbl").textContent = S.end==="points" ? `Round ${G.round} · first to ${S.goal}` : `Round ${G.round} of ${S.rounds}`;
+  $("readyTeam").textContent = t.name; $("readyTeam").style.color=t.color;
+  const a=actorName(t);
+  $("actorLbl").textContent = S.mode==="head" ? "Guesser (phone on forehead)" : "Actor";
+  $("readyActor").textContent = a || "Pick someone!";
+  $("readyTip").textContent = S.mode==="head"
+    ? "Hold the phone sideways on your forehead, screen facing your team. Tilt down for correct, tilt up to pass."
+    : "Only the actor looks at the screen. Everyone else, eyes off the phone!";
+  document.querySelector("#ready .ghost").style.display = t.players.length>1 ? "" : "none";
+  show("ready");
+}
+function nextActor(){ const t=G.teams[G.turn]; t.actor++; saveG(); toReady(); }
+
+let tick=null, endAt=0, paused=false;
+async function beginTurn(){
+  G.log=[]; G.left=S.time; paused=false;
+  if (S.mode==="head"){ await needMotion(); tryLandscape(); }
+  requestWake();
+  countdown(() => {
+    nextCard();
+    if (S.mode==="head"){ show("fh"); armTilt(true); } else show("play");
+    const t=G.teams[G.turn];
+    $("pTeam").textContent=t.name; $("pTeam").style.color=t.color;
+    $("paused").classList.remove("on");
+    endAt = Date.now() + G.left*1000;
+    updClock(); updPts();
+    clearInterval(tick); tick=setInterval(loop,200);
+    sfx("go");
+  });
+}
+function countdown(cb){
+  const el=$("cd"); el.classList.add("on");
+  $("cdTxt").textContent = S.mode==="head" ? "Phone on your forehead!" : "Get ready…";
+  let n=3; const step=()=>{ if(n===0){ el.classList.remove("on"); cb(); return; } const b=$("cdNum"); b.textContent=n; b.style.animation="none"; void b.offsetWidth; b.style.animation=""; sfx("tick"); n--; setTimeout(step,800); };
+  step();
+}
+let lastSec=null;
+function loop(){
+  if(paused) return;
+  G.left = Math.max(0, Math.ceil((endAt-Date.now())/1000));
+  if (G.left!==lastSec){ lastSec=G.left; updClock(); if(G.left<=5 && G.left>0){ sfx("tick"); buzz(30); } }
+  if (G.left<=0){ clearInterval(tick); armTilt(false); sfx("buzz"); buzz([200,80,200]); timeUp(); }
+}
+function updClock(){
+  const s=fmt(G.left), low=G.left<=10;
+  $("clock").textContent=s; $("clock").classList.toggle("low",low);
+  $("fClock").textContent=s; $("fClock").classList.toggle("low",low);
+  $("tbarFill").style.width = (100*G.left/S.time)+"%";
+  $("tbarFill").style.background = low ? "var(--red)" : "var(--gold)";
+}
+function addTime(){ if(paused) return; endAt+=15000; G.left+=15; updClock(); toast("+15 seconds"); }
+function nextCard(){
+  G.cur = draw();
+  const [emo, word] = splitEmoji(G.cur.w);
+  $("cEmo").textContent=emo; $("cEmo").style.display=emo?"":"none";
+  $("cCat").textContent=G.cur.c; $("cWord").textContent=word;
+  const d=$("cDiff"); d.textContent=["MINE","EASY","MEDIUM","HARD"][G.cur.d]; d.className="diff d"+(G.cur.d||1);
+  $("fCat").textContent=G.cur.c; $("fWord").textContent=(emo?emo+" ":"")+word;
+  G.cardAt=Date.now();
+  updSkip();
+}
+function skipsUsed(){ return G.log.filter(x=>!x.ok).length; }
+function updSkip(){ const b=$("skipBtn"); if(S.skipLimit){ const left=3-skipsUsed(); b.textContent=`✖ SKIP (${Math.max(0,left)})`; b.disabled=left<=0; b.style.opacity=left<=0?.4:1; } else { b.textContent="✖ SKIP"; b.disabled=false; b.style.opacity=1; } }
+let lockMark=0;
+function mark(ok){
+  if(!G || paused || G.left<=0) return;
+  if(!$("play").classList.contains("on") && !$("fh").classList.contains("on")) return;
+  if(Date.now()<lockMark) return; lockMark=Date.now()+350;
+  if(!ok && S.skipLimit && skipsUsed()>=3){ toast("No skips left this turn"); return; }
+  const secs=(Date.now()-G.cardAt)/1000;
+  G.log.push({c:G.cur.c, w:G.cur.w, ok, secs});
+  G.recent=(G.recent||[]).concat(G.cur.w).slice(-30);
+  sfx(ok?"ding":"skip"); buzz(ok?40:[20,40,20]);
+  const c=$("wcard"); c.classList.remove("fg","fr"); void c.offsetWidth; c.classList.add(ok?"fg":"fr");
+  if($("fh").classList.contains("on")){ const f=$("fh"); f.classList.add(ok?"good":"pass"); $("fWord").textContent= ok?"CORRECT!":"PASS"; $("fCat").textContent=""; setTimeout(()=>{ f.classList.remove("good","pass"); nextCard(); }, 700); }
+  else nextCard();
+  updPts();
+}
+function turnPts(){ return G.log.reduce((p,x)=>p+(x.ok?1:(S.skipPenalty?-1:0)),0); }
+function updPts(){ const p=turnPts(), s=(p>=0?"+":"")+p; $("pPts").textContent=s; $("fPts").textContent=s; $("pPts").style.color=p>=0?"var(--green)":"var(--red)"; }
+function togglePause(){
+  if(!paused){ paused=true; G.left=Math.max(0,Math.ceil((endAt-Date.now())/1000)); $("paused").classList.add("on"); if($("fh").classList.contains("on")){ armTilt(false); show("play"); } }
+  else { paused=false; endAt=Date.now()+G.left*1000; $("paused").classList.remove("on"); if(S.mode==="head"){ show("fh"); armTilt(true);} }
+}
+function endTurnEarly(){ paused=false; $("paused").classList.remove("on"); clearInterval(tick); armTilt(false); G.left=0; updClock(); timeUp(); }
+function timeUp(){
+  releaseWake();
+  if(S.steal && G.teams.length>1 && G.cur && G.cur.c){
+    $("stealWord").textContent = splitEmoji(G.cur.w)[1];
+    $("stealBtns").innerHTML="";
+    G.teams.forEach((t,i)=>{ if(i===G.turn) return; const b=document.createElement("button"); b.className="btn"; b.style.background=t.color; b.textContent=t.name+" stole it!";
+      b.onclick=()=>{ t.score++; sfx("ding"); toast(t.name+" +1"); toReview(); }; $("stealBtns").appendChild(b); });
+    show("steal");
+  } else toReview();
+}
+function toReview(){ renderReview(); show("review"); }
+function renderReview(){
+  const t=G.teams[G.turn], p=turnPts();
+  $("revPts").textContent=`${t.name} ${p>=0?"+":""}${p}`; $("revPts").style.color=t.color;
+  $("revList").innerHTML = G.log.length ? "" : '<p class="tiny" style="text-align:center">No words this turn.</p>';
+  G.log.forEach(x=>{ const d=document.createElement("button"); d.className="ritem "+(x.ok?"ok":"no");
+    d.innerHTML=`<span>${esc(x.w)}</span><small>${x.ok?"✔ GOT IT":"✖ SKIPPED"}</small>`; d.onclick=()=>{x.ok=!x.ok; renderReview();}; $("revList").appendChild(d); });
+}
+function confirmTurn(){
+  const t=G.teams[G.turn], a=actorName(t)||t.name;
+  t.score+=turnPts(); const got=G.log.filter(x=>x.ok); t.got+=got.length; t.skipped+=G.log.length-got.length;
+  const st=G.stats[a+"|"+G.turn]=G.stats[a+"|"+G.turn]||{name:a,team:t.name,color:t.color,got:0,turns:0}; st.got+=got.length; st.turns++;
+  got.forEach(x=>{ if(!G.best || x.secs<G.best.secs) G.best={w:x.w,secs:x.secs,who:a}; });
+  t.actor++;
+  const last = G.turn===G.teams.length-1;
+  if(last){
+    if(S.end==="points" && G.teams.some(x=>x.score>=S.goal)) return endGame();
+    if(S.end==="rounds" && G.round>=S.rounds) return endGame();
+    G.round++;
+  }
+  G.turn=(G.turn+1)%G.teams.length; saveG(); toReady();
+}
+function endGame(){
+  clearInterval(tick); releaseWake(); G.over=true;
+  const sorted=[...G.teams].sort((a,b)=>b.score-a.score), tie=sorted.filter(t=>t.score===sorted[0].score).length>1;
+  $("winner").textContent = tie ? "It's a tie!" : sorted[0].name+" wins!";
+  $("winner").style.color = tie ? "var(--gold)" : sorted[0].color;
+  $("finalTbl").innerHTML = sorted.map(t=>`<tr><td><b style="color:${t.color}">${esc(t.name)}</b><br><span class="tiny">${t.got} guessed · ${t.skipped} skipped</span></td><td>${t.score}</td></tr>`).join("");
+  const ppl=Object.values(G.stats).sort((a,b)=>b.got-a.got);
+  let aw="";
+  if(ppl.length && ppl[0].got>0) aw+=`<p style="margin:0 0 8px">🏆 <b>MVP:</b> ${esc(ppl[0].name)} <span class="tiny">(${ppl[0].got} words in ${ppl[0].turns} turn${ppl[0].turns>1?"s":""})</span></p>`;
+  if(G.best) aw+=`<p style="margin:0">⚡ <b>Fastest:</b> "${esc(splitEmoji(G.best.w)[1])}" in ${G.best.secs.toFixed(1)}s <span class="tiny">(${esc(G.best.who)})</span></p>`;
+  $("awards").innerHTML=aw; $("awards").style.display=aw?"":"none";
+  saveG(); show("over"); sfx("win"); confetti();
+}
+
+/* ---------- swipe + hold-to-hide (act mode) ---------- */
+(() => {
+  const c=$("wcard"); let x0=null, y0=0, held=null;
+  c.addEventListener("pointerdown",e=>{ if(paused||e.target.closest("#paused")) return; x0=e.clientX; y0=e.clientY; held=setTimeout(()=>c.classList.add("hid"),350); });
+  c.addEventListener("pointermove",e=>{ if(x0==null) return; const dx=e.clientX-x0; if(Math.abs(dx)>10){ clearTimeout(held); c.classList.remove("hid"); } c.style.transform=`translateX(${dx*0.6}px) rotate(${dx/30}deg)`; });
+  const up=e=>{ if(x0==null) return; clearTimeout(held); c.classList.remove("hid"); const dx=e.clientX-x0; c.style.transform=""; x0=null; if(Math.abs(dx)>90) mark(dx>0); };
+  c.addEventListener("pointerup",up); c.addEventListener("pointercancel",up); c.addEventListener("pointerleave",up);
+})();
+
+/* ---------- forehead tilt ---------- */
+let tiltOn=false, armed=true, motionOK=false, gotMotion=false;
+async function needMotion(){
+  if (typeof DeviceMotionEvent!=="undefined" && typeof DeviceMotionEvent.requestPermission==="function"){
+    try{ motionOK = (await DeviceMotionEvent.requestPermission())==="granted"; }catch(e){ motionOK=false; }
+  } else motionOK = "DeviceMotionEvent" in window;
+  if(!motionOK) toast("No tilt sensor. Use the Correct and Pass buttons.");
+}
+function armTilt(on){ tiltOn=on; armed=false; setTimeout(()=>armed=true,900); if(on){ setTimeout(()=>{ if(tiltOn && !gotMotion){ document.querySelector('#fh .fbtns').style.opacity=1; toast('Tilt not working here. Tap Correct or Pass.'); } },1800); } }
+window.addEventListener("devicemotion",e=>{
+  if(!tiltOn || paused) return;
+  const g=e.accelerationIncludingGravity; if(!g || g.z==null) return; gotMotion=true;
+  const z=g.z;
+  if(!armed){ if(Math.abs(z)<4) armed=true; return; }
+  if(z<-6.5){ armed=false; mark(true); }        // screen tipped toward floor
+  else if(z>6.5){ armed=false; mark(false); }   // screen tipped toward ceiling
+});
+function tryLandscape(){ try{ const d=document.documentElement; if(!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen().then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock("landscape").catch(()=>{})).catch(()=>{}); }catch(e){} }
+
+/* ---------- wake lock, sound, vibrate ---------- */
+let wl=null;
+async function requestWake(){ try{ if("wakeLock" in navigator) wl=await navigator.wakeLock.request("screen"); }catch(e){} }
+function releaseWake(){ try{ wl&&wl.release(); wl=null; }catch(e){} }
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && ($("play").classList.contains("on")||$("fh").classList.contains("on"))) requestWake(); });
+let AC=null;
+function unlockAudio(){ try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)(); AC.resume(); }catch(e){} }
+function tone(f,d,type="sine",v=.25,dl=0){ if(!AC||!S.sound) return; const o=AC.createOscillator(), g=AC.createGain(), t=AC.currentTime+dl; o.type=type; o.frequency.value=f; g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t+d+.05); }
+function sfx(k){ ({tick:()=>tone(900,.07,"square",.12), go:()=>{tone(523,.12);tone(784,.2,"sine",.25,.12);}, ding:()=>{tone(880,.1);tone(1320,.18,"sine",.22,.08);}, skip:()=>tone(220,.18,"triangle",.25), buzz:()=>tone(140,.8,"sawtooth",.3), win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.3,"sine",.25,i*.15))}[k]||(()=>{}))(); }
+function buzz(p){ if(S.vibrate && navigator.vibrate) try{ navigator.vibrate(p); }catch(e){} }
+
+/* ---------- confetti ---------- */
+function confetti(){
+  const cv=$("confetti"), x=cv.getContext && cv.getContext("2d"); if(!x) return; cv.width=innerWidth; cv.height=innerHeight;
+  const P=Array.from({length:160},()=>({x:Math.random()*cv.width,y:-20-Math.random()*cv.height*.5,vx:(Math.random()-.5)*3,vy:2+Math.random()*3,r:Math.random()*6,c:["#ffb627","#22c55e","#3b82f6","#ef4444","#a855f7"][Math.random()*5|0],a:Math.random()*6}));
+  let f=0; (function go(){ x.clearRect(0,0,cv.width,cv.height); P.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; p.a+=.1; x.save(); x.translate(p.x,p.y); x.rotate(p.a); x.fillStyle=p.c; x.fillRect(-4,-2,8+p.r,4); x.restore(); }); if(++f<240) requestAnimationFrame(go); else x.clearRect(0,0,cv.width,cv.height); })();
+}
+
+/* ---------- back button guard ---------- */
+history.pushState(null,"",location.href);
+addEventListener("popstate",()=>{ history.pushState(null,"",location.href); if($("play").classList.contains("on")||$("fh").classList.contains("on")){ if(!paused) togglePause(); } else if(!$("home").classList.contains("on")){ if(G&&!G.over) saveG(); renderHome(); show("home"); } });
+
+renderHome();
+</script>
+</body>
+</html>
