@@ -7,6 +7,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Charades Night</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="claude:search" content="A phone party game of charades for teams. Pick categories and a turn timer, then act out words or hold the phone to your forehead and tilt to score. Dark game screens with big white word cards, team scoreboards and a winner screen with confetti. Similar to a heads-up style guessing game.">
 <style>
 :root{--bg:#12141f;--panel:#1d2133;--line:#2e3450;--muted:#8d95b0;--txt:#f4f6ff;--gold:#ffb627;--green:#22c55e;--red:#ef4444;--blue:#3b82f6;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
@@ -134,6 +137,7 @@ table{width:100%;border-collapse:collapse}td{padding:10px 6px;border-bottom:1px 
     <button class="btn dark" onclick="openSettings()">⚙️ Settings</button>
     <button class="btn dark" onclick="openWords()">✏️ My words</button>
     <button class="btn ghost" onclick="show('rules')">How to play</button>
+    <button class="btn dark" id="installBtn" style="display:none" onclick="installApp()">📲 Install app</button>
   </div>
 </section>
 
@@ -665,6 +669,13 @@ function confetti(){
 /* ---------- back button guard ---------- */
 history.pushState(null,"",location.href);
 addEventListener("popstate",()=>{ history.pushState(null,"",location.href); if($("play").classList.contains("on")||$("fh").classList.contains("on")){ if(!paused) togglePause(); } else if(!$("home").classList.contains("on")){ if(G&&!G.over) saveG(); renderHome(); show("home"); } });
+
+/* ---------- install as app + offline ---------- */
+let installEvt=null;
+addEventListener("beforeinstallprompt",e=>{ e.preventDefault(); installEvt=e; const b=$("installBtn"); if(b) b.style.display=""; });
+addEventListener("appinstalled",()=>{ installEvt=null; const b=$("installBtn"); if(b) b.style.display="none"; });
+async function installApp(){ if(!installEvt) return; installEvt.prompt(); try{ await installEvt.userChoice; }catch(e){} installEvt=null; $("installBtn").style.display="none"; }
+if("serviceWorker" in navigator && !window.Capacitor && location.protocol==="https:"){ addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{})); }
 
 renderHome();
 </script>

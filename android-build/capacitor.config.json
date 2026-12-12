@@ -1,0 +1,9 @@
+{
+  "appId": "com.charadesnight.app",
+  "appName": "Charades Night",
+  "webDir": "www",
+  "backgroundColor": "#12141f",
+  "android": {
+    "backgroundColor": "#12141f"
+  }
+}
