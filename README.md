@@ -8,7 +8,7 @@ A party charades game for your phone, in a single web page. Play in **Act it out
 2. In Chrome, tap the menu (⋮) and choose **Add to Home screen** so it opens like an app.
 3. Add players, pick a mode, and go.
 
-Forehead tilt mode uses the phone's motion sensor, so open the game straight from the link (not inside another app's preview).
+Forehead tilt mode uses the phone's motion sensor and turns the screen sideways during a turn. Nod down for correct, tip your head back to pass. **Settings › Test tilt** shows whether your phone's sensor is working. In the web version, open the game straight from the link (not inside another app's preview).
 
 ## Android app
 

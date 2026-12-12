@@ -49,6 +49,7 @@ jobs:
           cp ../android-build/capacitor.config.json .
           npx cap add android
           cp ../android-build/MainActivity.java android/app/src/main/java/com/charadesnight/app/MainActivity.java
+          cp ../android-build/OrientPlugin.java android/app/src/main/java/com/charadesnight/app/OrientPlugin.java
           pip install pillow
           python ../android-build/make_android_assets.py ../icons android/app/src/main/res
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle

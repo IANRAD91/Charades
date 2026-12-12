@@ -101,6 +101,19 @@ textarea.inp{min-height:220px;resize:vertical}
 #fh .fbtns button{background:#222;padding:10px 16px;border-radius:12px;font-weight:700}
 #fh .fpause{position:absolute;top:calc(10px + var(--safe-t));left:12px;background:#222;border-radius:10px;padding:8px 12px;opacity:.5}
 #fh.good .fwrap{background:var(--green)}#fh.pass .fwrap{background:#f59e0b}
+#fh.rot{inset:auto;top:0;left:0;transform-origin:0 0}
+#fh.rot.r90{transform:rotate(90deg) translateY(-100%)}
+#fh.rot.rm90{transform:rotate(-90deg) translateX(-100%)}
+#fh .fword{font-size:clamp(2.6rem,15vmin,8rem)}
+.mode-btn{display:flex;flex-direction:column;align-items:center;gap:2px}
+.mode-btn small{font-weight:600;font-size:.8rem;opacity:.75}
+#tt .meter{position:relative;height:56px;border-radius:14px;background:#262b42;overflow:hidden;border:1px solid var(--line)}
+#tt .meter .zero{position:absolute;left:50%;top:0;bottom:0;width:2px;background:#fff6}
+#tt .meter .bar{position:absolute;top:8px;bottom:8px;width:14px;border-radius:7px;background:var(--gold);left:50%;transform:translateX(-50%);transition:left .05s}
+#tt .meter .lim{position:absolute;top:0;bottom:0;width:2px}
+#tt .flash{height:110px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:2rem;font-weight:900;background:#262b42;transition:background .15s}
+#tt .flash.good{background:var(--green)}#tt .flash.pass{background:#f59e0b}
+#tt .read{font-variant-numeric:tabular-nums;color:var(--muted);font-size:.9rem;line-height:1.6}
 /* overlays */
 #cd{position:fixed;inset:0;background:var(--bg);z-index:50;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px}
 #cd.on{display:flex}
@@ -133,7 +146,8 @@ table{width:100%;border-collapse:collapse}td{padding:10px 6px;border-bottom:1px 
   <p class="tiny" id="homeSub" style="margin:0 0 8px"></p>
   <div class="home-btns">
     <button class="btn gold big" id="resumeBtn" style="display:none" onclick="resumeGame()">▶ RESUME GAME</button>
-    <button class="btn gold big" id="newBtn" onclick="startGame()">▶ NEW GAME</button>
+    <button class="btn gold big mode-btn" id="headBtn" onclick="startAs('head')">🤳 FOREHEAD<small>Phone on head, tilt to score</small></button>
+    <button class="btn dark mode-btn" id="actBtn" onclick="startAs('act')">🎭 ACT IT OUT<small>Actor reads, team guesses</small></button>
     <button class="btn dark" onclick="openSettings()">⚙️ Settings</button>
     <button class="btn dark" onclick="openWords()">✏️ My words</button>
     <button class="btn ghost" onclick="show('rules')">How to play</button>
@@ -151,6 +165,7 @@ table{width:100%;border-collapse:collapse}td{padding:10px 6px;border-bottom:1px 
       <button data-mode="act">🎭 Act it out<small>Actor reads, team guesses</small></button>
       <button data-mode="head">🤳 Forehead<small>Phone on head, tilt to score</small></button>
     </div>
+    <button class="btn dark" style="margin-top:10px" onclick="openTiltTest()">📐 Test tilt</button>
   </div>
 
   <div class="card">
@@ -201,12 +216,23 @@ table{width:100%;border-collapse:collapse}td{padding:10px 6px;border-bottom:1px 
   <button class="btn ghost" onclick="resetUsed()">Reset word history (allow repeats again)</button>
 </section>
 
+<!-- TEST TILT -->
+<section class="screen" id="tt">
+  <div class="hdr"><button class="back" onclick="closeTiltTest()">←</button><h3>Test tilt</h3></div>
+  <p class="tiny" style="margin:0">Hold the phone sideways on your forehead, screen facing out. Nod down: it should flash green. Tip your head back: orange. Come back to level between tilts.</p>
+  <div class="flash" id="ttFlash">Hold level…</div>
+  <div class="meter"><div class="lim" id="ttLimL" style="background:var(--green)"></div><div class="zero"></div><div class="lim" id="ttLimR" style="background:#f59e0b"></div><div class="bar" id="ttBar"></div></div>
+  <div class="row" style="justify-content:space-between;font-size:.8rem;color:var(--muted)"><span>◀ down = correct</span><span>up = pass ▶</span></div>
+  <div class="read" id="ttRead">Waiting for the motion sensor…</div>
+  <button class="btn dark" onclick="Tilt.reset(performance.now())">Reset level</button>
+</section>
+
 <!-- RULES -->
 <section class="screen" id="rules">
   <div class="hdr"><button class="back" onclick="show('home')">←</button><h3>How to play</h3></div>
   <div class="card rules">
     <p><b>🎭 Act it out:</b> one player from the team holds the phone and acts out the word. No talking, no sounds, no pointing at things in the room. Tap <b>Got it</b> or <b>Skip</b>, or swipe the card right or left. Hold the card to hide it from peekers.</p>
-    <p><b>🤳 Forehead:</b> the guesser holds the phone sideways on their forehead, screen facing the room. Their team acts or gives clues. <b>Tilt down</b> when you guess it, <b>tilt up</b> to pass.</p>
+    <p><b>🤳 Forehead:</b> the guesser holds the phone sideways on their forehead, screen facing the room. Their team acts or gives clues. <b>Tilt down</b> when you guess it, <b>tilt up</b> to pass. Come back to level between words. To check your phone first, use <b>Settings › Test tilt</b>.</p>
     <p><b>Turns:</b> teams take turns. Actors rotate inside each team so everyone gets a go. The game only ends after a full round, so every team gets the same number of turns.</p>
     <p><b>After each turn</b> you can tap any word to fix a mistake before the points count.</p>
     <p><b>Hand signals:</b> fingers up = number of words · fingers on forearm = which syllable · hand to ear = sounds like · crank a camera = movie · open book = book · box shape = TV show · point at nose = you got it.</p>
@@ -370,7 +396,7 @@ const $ = id => document.getElementById(id);
 const LS = { get(k,d){ try{ const v = localStorage.getItem("cn."+k); return v==null?d:JSON.parse(v);}catch(e){return d;} }, set(k,v){ try{ localStorage.setItem("cn."+k, JSON.stringify(v)); }catch(e){} }, del(k){ try{ localStorage.removeItem("cn."+k);}catch(e){} } };
 
 const DEFAULTS = {
-  mode:"act", time:90, end:"points", goal:15, rounds:5, teamCount:2,
+  mode:"head", time:90, end:"points", goal:15, rounds:5, teamCount:2,
   teams:[{name:"Blue",players:""},{name:"Red",players:""},{name:"Green",players:""},{name:"Purple",players:""}],
   cats: Object.keys(BANK).filter(c => c!=="Kids"), diffs:[1,2],
   skipPenalty:false, steal:true, skipLimit:false, sound:true, vibrate:true
@@ -382,7 +408,10 @@ let G = LS.get("game", null);
 const saveS = () => LS.set("settings", S);
 const saveG = () => G ? LS.set("game", G) : LS.del("game");
 
-function show(id){ document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id===id)); const el=$(id); if(el) el.scrollTop=0; }
+function show(id){ document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id===id)); const el=$(id); if(el) el.scrollTop=0;
+  if(id!=="fh" && id!=="play") unlockLandscape();
+  if(id!=="tt") ttOn=false;
+  fitForehead(); }
 function toast(t){ const el=$("toast"); el.textContent=t; el.style.display="block"; clearTimeout(toast.t); toast.t=setTimeout(()=>el.style.display="none",1800); }
 const fmt = s => s>=60 ? Math.floor(s/60)+":"+String(s%60).padStart(2,"0") : String(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -414,8 +443,11 @@ function splitEmoji(w){ const m = w.match(/^(\p{Extended_Pictographic}[\p{Extend
 function renderHome(){
   const has = G && !G.over;
   $("resumeBtn").style.display = has ? "" : "none";
-  $("newBtn").className = has ? "btn dark" : "btn gold big";
-  $("newBtn").textContent = has ? "New game" : "▶ NEW GAME";
+  const pre = has ? "New game: " : "";
+  $("headBtn").innerHTML = pre+"🤳 FOREHEAD<small>Phone on head, tilt to score</small>";
+  $("actBtn").innerHTML = pre+"🎭 ACT IT OUT<small>Actor reads, team guesses</small>";
+  $("headBtn").className = "btn mode-btn " + (!has && S.mode==="head" ? "gold big" : "dark");
+  $("actBtn").className = "btn mode-btn " + (!has && S.mode==="act" ? "gold big" : "dark");
   $("homeSub").textContent = `${S.mode==="act"?"Act it out":"Forehead"} · ${fmt(S.time)} turns · ${pool().length} words`;
 }
 
@@ -468,6 +500,7 @@ function saveWords(){
 function resetUsed(){ used.clear(); LS.set("used", []); toast("Word history cleared"); }
 
 /* ---------- game flow ---------- */
+function startAs(m){ S.mode=m; saveS(); startGame(); }
 function startGame(){
   if(!pool().length){ toast("Pick some categories in Settings"); return; }
   unlockAudio();
@@ -630,23 +663,114 @@ function endGame(){
 })();
 
 /* ---------- forehead tilt ---------- */
-let tiltOn=false, armed=true, motionOK=false, gotMotion=false;
+/* Tilt uses the gravity reading on the axis that comes straight out of the screen (z).
+   Level on the forehead it reads about 0. Nodding down turns the screen to the floor (z goes negative),
+   tipping the head back turns it to the ceiling (z goes positive). We measure the starting level for half
+   a second, score when z moves TRIG away from it, then wait for the phone to come back near level. */
+const Tilt = {
+  TRIG:5.0, REARM:2.5, LEVEL_MS:500, COOL_MS:600, MAXBASE:4,
+  base:null, samples:[], armed:false, fz:null, t0:0, lastFire:0, z:null,
+  reset(t){ this.base=null; this.samples=[]; this.armed=false; this.fz=null; this.t0=t; this.lastFire=0; },
+  feed(z,t){
+    this.fz = this.fz==null ? z : this.fz*0.5 + z*0.5;
+    const v=this.fz; this.z=v;
+    if(this.base==null){
+      this.samples.push(v);
+      if(t-this.t0>=this.LEVEL_MS && this.samples.length>=4){
+        const a=this.samples.slice(-8).sort((x,y)=>x-y), m=a[a.length>>1];
+        this.base=Math.max(-this.MAXBASE,Math.min(this.MAXBASE,m)); this.armed=Math.abs(v-this.base)<this.REARM;
+      }
+      return null;
+    }
+    const d=v-this.base;
+    if(!this.armed){ if(Math.abs(d)<this.REARM && t-this.lastFire>=this.COOL_MS) this.armed=true; return null; }
+    if(d<=-this.TRIG){ this.armed=false; this.lastFire=t; return "ok"; }
+    if(d>=this.TRIG){ this.armed=false; this.lastFire=t; return "pass"; }
+    return null;
+  },
+  delta(){ return (this.base==null||this.z==null) ? null : this.z-this.base; }
+};
+let tiltOn=false, motionOK=false, gotMotion=false, lastMotionAt=0, gx=0, tiltSrc="none", ttOn=false;
 async function needMotion(){
   if (typeof DeviceMotionEvent!=="undefined" && typeof DeviceMotionEvent.requestPermission==="function"){
     try{ motionOK = (await DeviceMotionEvent.requestPermission())==="granted"; }catch(e){ motionOK=false; }
-  } else motionOK = "DeviceMotionEvent" in window;
+    try{ if(typeof DeviceOrientationEvent!=="undefined" && typeof DeviceOrientationEvent.requestPermission==="function") await DeviceOrientationEvent.requestPermission(); }catch(e){}
+  } else motionOK = ("DeviceMotionEvent" in window) || ("DeviceOrientationEvent" in window);
   if(!motionOK) toast("No tilt sensor. Use the Correct and Pass buttons.");
 }
-function armTilt(on){ tiltOn=on; armed=false; setTimeout(()=>armed=true,900); if(on){ setTimeout(()=>{ if(tiltOn && !gotMotion){ document.querySelector('#fh .fbtns').style.opacity=1; toast('Tilt not working here. Tap Correct or Pass.'); } },1800); } }
+function armTilt(on){
+  tiltOn=on; Tilt.reset(performance.now());
+  const fb=document.querySelector('#fh .fbtns'); if(fb) fb.style.opacity="";
+  if(on){ const start=performance.now(); setTimeout(()=>{ if(tiltOn && lastMotionAt<start){ fb.style.opacity=1; toast('Tilt not working here. Tap Correct or Pass.'); } },1800); }
+}
+function tiltSample(z,t,src){
+  gotMotion=true; lastMotionAt=t; tiltSrc=src;
+  if(ttOn){ const r=Tilt.feed(z,t); ttShow(r); return; }
+  if(!tiltOn || paused || !$("fh").classList.contains("on")) return;
+  const r=Tilt.feed(z,t);
+  if(r) mark(r==="ok");
+}
+let lastDM=0;
 window.addEventListener("devicemotion",e=>{
-  if(!tiltOn || paused) return;
-  const g=e.accelerationIncludingGravity; if(!g || g.z==null) return; gotMotion=true;
-  const z=g.z;
-  if(!armed){ if(Math.abs(z)<4) armed=true; return; }
-  if(z<-6.5){ armed=false; mark(true); }        // screen tipped toward floor
-  else if(z>6.5){ armed=false; mark(false); }   // screen tipped toward ceiling
+  const g=e.accelerationIncludingGravity; if(!g || g.z==null || isNaN(g.z)) return;
+  const t=performance.now(); lastDM=t;
+  if(g.x!=null && Math.abs(g.x)>6){ const nx=g.x; if(Math.sign(nx)!==Math.sign(gx)){ gx=nx; fitForehead(); } else gx=nx; }
+  tiltSample(g.z,t,"motion");
 });
-function tryLandscape(){ try{ const d=document.documentElement; if(!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen().then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock("landscape").catch(()=>{})).catch(()=>{}); }catch(e){} }
+window.addEventListener("deviceorientation",e=>{
+  if(e.beta==null || e.gamma==null) return;
+  const t=performance.now(); if(t-lastDM<600) return; // motion sensor is working, use that
+  const r=Math.PI/180, z=9.81*Math.cos(e.beta*r)*Math.cos(e.gamma*r);
+  const x=-9.81*Math.sin(e.gamma*r); if(Math.abs(x)>6) gx=x;
+  tiltSample(z,t,"orientation");
+});
+
+/* ---------- sideways screen ---------- */
+function capCall(plugin,method,opts){ try{ const C=window.Capacitor; const P=C&&C.Plugins&&C.Plugins[plugin]; if(P&&P[method]) return Promise.resolve(P[method](opts||{})); }catch(e){} return null; }
+let landLocked=false;
+function tryLandscape(){
+  landLocked=true;
+  const native=capCall("Orient","lockLandscape");
+  if(native){ native.catch(()=>{}); return; }
+  try{
+    const d=document.documentElement, lock=()=>screen.orientation&&screen.orientation.lock ? screen.orientation.lock("landscape").catch(()=>{}) : null;
+    if(!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen().then(lock).catch(lock); else lock();
+  }catch(e){}
+}
+function unlockLandscape(){
+  if(!landLocked) return; landLocked=false;
+  const native=capCall("Orient","unlock"); if(native){ native.catch(()=>{}); return; }
+  try{ screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock(); }catch(e){}
+}
+/* If the screen didn't turn sideways, turn the word screen with CSS so it reads across the long side. */
+function fitForehead(){
+  const f=$("fh"); if(!f) return;
+  const portrait = innerHeight>innerWidth;
+  if(f.classList.contains("on") && portrait){
+    f.classList.add("rot"); f.classList.toggle("r90", gx>=0); f.classList.toggle("rm90", gx<0);
+    f.style.width=innerHeight+"px"; f.style.height=innerWidth+"px";
+  } else { f.classList.remove("rot","r90","rm90"); f.style.width=""; f.style.height=""; }
+}
+addEventListener("resize",()=>setTimeout(fitForehead,60));
+if(screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener("change",()=>setTimeout(fitForehead,60));
+
+/* ---------- test tilt screen ---------- */
+let ttT=null;
+function openTiltTest(){ needMotion(); show("tt"); ttOn=true; Tilt.reset(performance.now()); $("ttFlash").className="flash"; $("ttFlash").textContent="Hold level…";
+  const pct=v=>50+Math.max(-48,Math.min(48,v/10*48));
+  $("ttLimL").style.left=pct(-Tilt.TRIG)+"%"; $("ttLimR").style.left=pct(Tilt.TRIG)+"%";
+  clearInterval(ttT); ttT=setInterval(()=>{ if(!ttOn){ clearInterval(ttT); return; }
+    const d=Tilt.delta();
+    $("ttBar").style.left=pct(d==null?0:d)+"%";
+    const age=performance.now()-lastMotionAt;
+    $("ttRead").innerHTML = !gotMotion || age>1500 ? "No readings from the motion sensor yet. If this stays, tilt won't work on this phone or browser; the Correct and Pass buttons still work."
+      : `Sensor: ${tiltSrc==="motion"?"motion":"orientation (backup)"}<br>Screen-out reading: ${Tilt.z==null?"–":Tilt.z.toFixed(1)}<br>Level: ${Tilt.base==null?"measuring…":Tilt.base.toFixed(1)} · change: ${d==null?"–":(d>0?"+":"")+d.toFixed(1)} (scores at ±${Tilt.TRIG})`;
+    if(Tilt.base!=null && $("ttFlash").textContent==="Hold level…") $("ttFlash").textContent="Ready, tilt!";
+  },100);
+}
+function ttShow(r){ if(!r) return; const f=$("ttFlash"); f.className="flash "+(r==="ok"?"good":"pass"); f.textContent=r==="ok"?"CORRECT":"PASS"; sfx(r==="ok"?"ding":"skip"); buzz(30);
+  clearTimeout(ttShow.t); ttShow.t=setTimeout(()=>{ f.className="flash"; f.textContent="Ready, tilt!"; },700); }
+function closeTiltTest(){ ttOn=false; clearInterval(ttT); show("settings"); }
 
 /* ---------- wake lock, sound, vibrate ---------- */
 let wl=null;
