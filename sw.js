@@ -1,5 +1,5 @@
 // Bump CACHE_VERSION whenever any game file changes so phones pick up the update.
-const CACHE_VERSION = "charades-v1.1.0";
+const CACHE_VERSION = "charades-v1.2.0";
 const FILES = [
   "./",
   "./index.html",

@@ -165,6 +165,8 @@ table{width:100%;border-collapse:collapse}td{padding:10px 6px;border-bottom:1px 
       <button data-mode="act">🎭 Act it out<small>Actor reads, team guesses</small></button>
       <button data-mode="head">🤳 Forehead<small>Phone on head, tilt to score</small></button>
     </div>
+    <div style="margin-top:10px"><div class="toggle"><div>Tilt needed<small>How far to nod or tip back to score</small></div><div class="stepper"><button onclick="stepTilt(-5)">−</button><output class="tiltOut">30°</output><button onclick="stepTilt(5)">+</button></div></div>
+    <div class="toggle"><div>Flip tilt direction<small>Turn on if nodding down gives Pass instead of Correct</small></div><button class="sw" data-opt="tiltFlip"></button></div></div>
     <button class="btn dark" style="margin-top:10px" onclick="openTiltTest()">📐 Test tilt</button>
   </div>
 
@@ -219,12 +221,14 @@ table{width:100%;border-collapse:collapse}td{padding:10px 6px;border-bottom:1px 
 <!-- TEST TILT -->
 <section class="screen" id="tt">
   <div class="hdr"><button class="back" onclick="closeTiltTest()">←</button><h3>Test tilt</h3></div>
-  <p class="tiny" style="margin:0">Hold the phone sideways on your forehead, screen facing out. Nod down: it should flash green. Tip your head back: orange. Come back to level between tilts.</p>
-  <div class="flash" id="ttFlash">Hold level…</div>
-  <div class="meter"><div class="lim" id="ttLimL" style="background:var(--green)"></div><div class="zero"></div><div class="lim" id="ttLimR" style="background:#f59e0b"></div><div class="bar" id="ttBar"></div></div>
-  <div class="row" style="justify-content:space-between;font-size:.8rem;color:var(--muted)"><span>◀ down = correct</span><span>up = pass ▶</span></div>
+  <p class="tiny" style="margin:0">Hold the phone sideways on your forehead, screen facing out, and keep still for a moment. Nod down: green. Tip your head back: orange. Come back to level between tilts.</p>
+  <div class="flash" id="ttFlash">Hold still…</div>
+  <div class="meter"><div class="lim" id="ttLimL" style="background:var(--green)"></div><div class="zero" id="ttZero"></div><div class="lim" id="ttLimR" style="background:#f59e0b"></div><div class="bar" id="ttBar"></div></div>
+  <div class="row" style="justify-content:space-between;font-size:.8rem;color:var(--muted)"><span>◀ nod down = correct</span><span>tip back = pass ▶</span></div>
   <div class="read" id="ttRead">Waiting for the motion sensor…</div>
-  <button class="btn dark" onclick="Tilt.reset(performance.now())">Reset level</button>
+  <div class="card"><div class="toggle"><div>Tilt needed<small>How far to nod or tip back to score</small></div><div class="stepper"><button onclick="stepTilt(-5)">−</button><output class="tiltOut">30°</output><button onclick="stepTilt(5)">+</button></div></div>
+    <div class="toggle"><div>Flip tilt direction<small>Turn on if nodding down gives Pass instead of Correct</small></div><button class="sw" data-opt="tiltFlip"></button></div></div>
+  <button class="btn dark" onclick="Tilt.reset(performance.now())">Start over</button>
 </section>
 
 <!-- RULES -->
@@ -399,7 +403,7 @@ const DEFAULTS = {
   mode:"head", time:90, end:"points", goal:15, rounds:5, teamCount:2,
   teams:[{name:"Blue",players:""},{name:"Red",players:""},{name:"Green",players:""},{name:"Purple",players:""}],
   cats: Object.keys(BANK).filter(c => c!=="Kids"), diffs:[1,2],
-  skipPenalty:false, steal:true, skipLimit:false, sound:true, vibrate:true
+  skipPenalty:false, steal:true, skipLimit:false, sound:true, vibrate:true, tiltDeg:30, tiltFlip:false
 };
 let S = Object.assign({}, DEFAULTS, LS.get("settings", {}));
 let MY = LS.get("mywords", []);
@@ -455,11 +459,13 @@ function renderHome(){
 let settingsSnapshot=null;
 function openSettings(){ settingsSnapshot = JSON.stringify(S); renderSettings(); show("settings"); }
 function closeSettings(){ if(!pool().length){ toast("Pick at least one category"); return; } saveS(); renderHome(); show("home"); }
+function stepTilt(d){ S.tiltDeg=Math.max(15,Math.min(50,(S.tiltDeg||30)+d)); saveS(); renderTiltOpts(); }
+function renderTiltOpts(){ document.querySelectorAll('.tiltOut').forEach(o=>o.textContent=(S.tiltDeg||30)+'°'); if($('tt').classList.contains('on')) ttLimits(); }
 function stepTime(d){ S.time = Math.max(15, Math.min(600, S.time + d)); renderSettings(); }
 function stepGoal(d){ if(S.end==="points") S.goal=Math.max(3,Math.min(100,S.goal+d)); else S.rounds=Math.max(1,Math.min(30,S.rounds+d)); renderSettings(); }
 function renderSettings(){
   document.querySelectorAll("#modeSeg button").forEach(b => { b.classList.toggle("on", b.dataset.mode===S.mode); b.onclick=()=>{S.mode=b.dataset.mode; renderSettings();}; });
-  $("timeOut").textContent = fmt(S.time);
+  $("timeOut").textContent = fmt(S.time); renderTiltOpts();
   $("timePresets").innerHTML = "";
   [60,90,120,180,240,300].forEach(t => { const b=document.createElement("button"); b.className="chip"+(S.time===t?" on":""); b.textContent=fmt(t); b.onclick=()=>{S.time=t; renderSettings();}; $("timePresets").appendChild(b); });
   document.querySelectorAll("#endSeg button").forEach(b => { b.classList.toggle("on", b.dataset.end===S.end); b.onclick=()=>{S.end=b.dataset.end; renderSettings();}; });
@@ -663,32 +669,36 @@ function endGame(){
 })();
 
 /* ---------- forehead tilt ---------- */
-/* Tilt uses the gravity reading on the axis that comes straight out of the screen (z).
-   Level on the forehead it reads about 0. Nodding down turns the screen to the floor (z goes negative),
-   tipping the head back turns it to the ceiling (z goes positive). We measure the starting level for half
-   a second, score when z moves TRIG away from it, then wait for the phone to come back near level. */
+/* Tilt works on the screen's pitch: 0° when the screen stands straight up (phone on the forehead),
+   negative when the screen turns toward the floor (nod down), positive toward the ceiling (head back).
+   Once the reading has been steady near upright for half a second, that angle becomes "level" for the turn
+   (foreheads slope, so level is rarely exactly 0°). A score needs S.tiltDeg away from level, and the next
+   score needs the phone back within half that of level for a quarter second. Before level is learned, 0° is used. */
 const Tilt = {
-  TRIG:5.0, REARM:2.5, LEVEL_MS:500, COOL_MS:600, MAXBASE:4,
-  base:null, samples:[], armed:false, fz:null, t0:0, lastFire:0, z:null,
-  reset(t){ this.base=null; this.samples=[]; this.armed=false; this.fz=null; this.t0=t; this.lastFire=0; },
-  feed(z,t){
-    this.fz = this.fz==null ? z : this.fz*0.5 + z*0.5;
-    const v=this.fz; this.z=v;
-    if(this.base==null){
-      this.samples.push(v);
-      if(t-this.t0>=this.LEVEL_MS && this.samples.length>=4){
-        const a=this.samples.slice(-8).sort((x,y)=>x-y), m=a[a.length>>1];
-        this.base=Math.max(-this.MAXBASE,Math.min(this.MAXBASE,m)); this.armed=Math.abs(v-this.base)<this.REARM;
-      }
+  STEADY_MS:500, STEADY_SPAN:6, LEARN_MAX:25, MAXNEUTRAL:20, COOL_MS:600, DWELL_MS:250,
+  trig(){ return S.tiltDeg||30; }, rearm(){ return Math.max(8, this.trig()*0.5); },
+  reset(t){ this.neutral=0; this.learned=false; this.armed=false; this.p=null; this.win=[]; this.lastFire=-1e9; this.would=null; this.levelSince=null; },
+  feed(raw,t){
+    this.p = this.p==null ? raw : this.p*0.5 + raw*0.5; const p=this.p;
+    this.win.push([t,p]); while(this.win.length && t-this.win[0][0]>this.STEADY_MS) this.win.shift();
+    if(!this.learned && this.win.length>=4 && t-this.win[0][0]>=this.STEADY_MS*0.8){
+      let mn=Infinity, mx=-Infinity, sum=0; for(const w of this.win){ mn=Math.min(mn,w[1]); mx=Math.max(mx,w[1]); sum+=w[1]; }
+      const m=sum/this.win.length;
+      if(mx-mn<=this.STEADY_SPAN && Math.abs(m)<=this.LEARN_MAX){ this.neutral=Math.max(-this.MAXNEUTRAL,Math.min(this.MAXNEUTRAL,m)); this.learned=true; }
+    }
+    const d=p-this.neutral, T=this.trig();
+    this.would = d<=-T ? "ok" : d>=T ? "pass" : null;
+    if(!this.armed){
+      // must sit near level for a moment (not just swing through it) before the next score counts
+      if(Math.abs(d)<this.rearm()){ if(this.levelSince==null) this.levelSince=t; if(t-this.levelSince>=this.DWELL_MS && t-this.lastFire>=this.COOL_MS) this.armed=true; }
+      else this.levelSince=null;
       return null;
     }
-    const d=v-this.base;
-    if(!this.armed){ if(Math.abs(d)<this.REARM && t-this.lastFire>=this.COOL_MS) this.armed=true; return null; }
-    if(d<=-this.TRIG){ this.armed=false; this.lastFire=t; return "ok"; }
-    if(d>=this.TRIG){ this.armed=false; this.lastFire=t; return "pass"; }
+    if(d<=-T){ this.armed=false; this.lastFire=t; return "ok"; }
+    if(d>=T){ this.armed=false; this.lastFire=t; return "pass"; }
     return null;
   },
-  delta(){ return (this.base==null||this.z==null) ? null : this.z-this.base; }
+  delta(){ return this.p==null ? null : this.p-this.neutral; }
 };
 let tiltOn=false, motionOK=false, gotMotion=false, lastMotionAt=0, gx=0, tiltSrc="none", ttOn=false;
 async function needMotion(){
@@ -703,26 +713,44 @@ function armTilt(on){
   const fb=document.querySelector('#fh .fbtns'); if(fb) fb.style.opacity="";
   if(on){ const start=performance.now(); setTimeout(()=>{ if(tiltOn && lastMotionAt<start){ fb.style.opacity=1; toast('Tilt not working here. Tap Correct or Pass.'); } },1800); }
 }
-function tiltSample(z,t,src){
+function tiltSample(pitch,t,src){
   gotMotion=true; lastMotionAt=t; tiltSrc=src;
+  const z = S.tiltFlip ? -pitch : pitch;
   if(ttOn){ const r=Tilt.feed(z,t); ttShow(r); return; }
   if(!tiltOn || paused || !$("fh").classList.contains("on")) return;
   const r=Tilt.feed(z,t);
   if(r) mark(r==="ok");
 }
-let lastDM=0;
+/* Readings can come from three places. In the Android app the phone's gravity sensor is read natively and
+   passed in through window.__nativeTilt, which doesn't depend on the WebView's motion events. In a browser
+   the devicemotion event is used, and deviceorientation is the last fallback. The first one that is
+   actually delivering readings wins. */
+let lastNative=0, lastDM=0, raw={x:null,y:null,z:null};
+const rate={native:[],web:[],ori:[]};
+function countRate(k,t){ const a=rate[k]; a.push(t); while(a.length && t-a[0]>1000) a.shift(); }
+function gravSample(x,y,z,t,src){
+  raw={x,y,z};
+  if(Math.abs(x)>6){ if(Math.sign(x)!==Math.sign(gx)){ gx=x; fitForehead(); } else gx=x; }
+  tiltSample(Math.atan2(z, Math.hypot(x,y))*180/Math.PI, t, src);
+}
+window.__nativeTilt=(x,y,z,kind)=>{
+  const t=performance.now(); lastNative=t; countRate("native",t);
+  gravSample(+x||0,+y||0,+z||0,t,"native "+(kind||""));
+};
 window.addEventListener("devicemotion",e=>{
   const g=e.accelerationIncludingGravity; if(!g || g.z==null || isNaN(g.z)) return;
-  const t=performance.now(); lastDM=t;
-  if(g.x!=null && Math.abs(g.x)>6){ const nx=g.x; if(Math.sign(nx)!==Math.sign(gx)){ gx=nx; fitForehead(); } else gx=nx; }
-  tiltSample(g.z,t,"motion");
+  const t=performance.now(); lastDM=t; countRate("web",t);
+  if(t-lastNative<500) return; // the app's own sensor feed is running, use that
+  gravSample(g.x||0,g.y||0,g.z,t,"web motion");
 });
 window.addEventListener("deviceorientation",e=>{
   if(e.beta==null || e.gamma==null) return;
-  const t=performance.now(); if(t-lastDM<600) return; // motion sensor is working, use that
-  const r=Math.PI/180, z=9.81*Math.cos(e.beta*r)*Math.cos(e.gamma*r);
+  const t=performance.now(); countRate("ori",t);
+  if(t-lastNative<500 || t-lastDM<600) return;
+  const r=Math.PI/180, z=Math.max(-1,Math.min(1,Math.cos(e.beta*r)*Math.cos(e.gamma*r)));
   const x=-9.81*Math.sin(e.gamma*r); if(Math.abs(x)>6) gx=x;
-  tiltSample(z,t,"orientation");
+  raw={x, y:null, z:z*9.81};
+  tiltSample(Math.asin(z)*180/Math.PI, t, "web orientation");
 });
 
 /* ---------- sideways screen ---------- */
@@ -756,16 +784,23 @@ if(screen.orientation && screen.orientation.addEventListener) screen.orientation
 
 /* ---------- test tilt screen ---------- */
 let ttT=null;
-function openTiltTest(){ needMotion(); show("tt"); ttOn=true; Tilt.reset(performance.now()); $("ttFlash").className="flash"; $("ttFlash").textContent="Hold level…";
-  const pct=v=>50+Math.max(-48,Math.min(48,v/10*48));
-  $("ttLimL").style.left=pct(-Tilt.TRIG)+"%"; $("ttLimR").style.left=pct(Tilt.TRIG)+"%";
+const ttPct=v=>50+Math.max(-48,Math.min(48,v/60*48));
+function ttLimits(){ const T=Tilt.trig(), n=Tilt.neutral||0; $("ttZero").style.left=ttPct(n)+"%"; $("ttLimL").style.left=ttPct(n-T)+"%"; $("ttLimR").style.left=ttPct(n+T)+"%"; }
+function openTiltTest(){ needMotion(); show("tt"); ttOn=true; Tilt.reset(performance.now()); $("ttFlash").className="flash"; $("ttFlash").textContent="Hold still…"; renderTiltOpts(); ttLimits();
   clearInterval(ttT); ttT=setInterval(()=>{ if(!ttOn){ clearInterval(ttT); return; }
-    const d=Tilt.delta();
-    $("ttBar").style.left=pct(d==null?0:d)+"%";
-    const age=performance.now()-lastMotionAt;
-    $("ttRead").innerHTML = !gotMotion || age>1500 ? "No readings from the motion sensor yet. If this stays, tilt won't work on this phone or browser; the Correct and Pass buttons still work."
-      : `Sensor: ${tiltSrc==="motion"?"motion":"orientation (backup)"}<br>Screen-out reading: ${Tilt.z==null?"–":Tilt.z.toFixed(1)}<br>Level: ${Tilt.base==null?"measuring…":Tilt.base.toFixed(1)} · change: ${d==null?"–":(d>0?"+":"")+d.toFixed(1)} (scores at ±${Tilt.TRIG})`;
-    if(Tilt.base!=null && $("ttFlash").textContent==="Hold level…") $("ttFlash").textContent="Ready, tilt!";
+    ttLimits();
+    $("ttBar").style.left=ttPct(Tilt.p==null?0:Tilt.p)+"%";
+    const now=performance.now(), age=now-lastMotionAt, d=Tilt.delta(), f=v=>v==null?"–":(v>0?"+":"")+v.toFixed(0)+"°", num=v=>v==null?"–":v.toFixed(1);
+    for(const k in rate){ while(rate[k].length && now-rate[k][0]>1000) rate[k].shift(); }
+    $("ttRead").innerHTML = !gotMotion || age>1500 ? `No readings from any motion sensor yet (app sensor ${rate.native.length}/s, web motion ${rate.web.length}/s, web orientation ${rate.ori.length}/s). If this stays, tilt can't work here; the Correct and Pass buttons still do.`
+      : `Using: <b>${tiltSrc}</b>${S.tiltFlip?" · direction flipped":""}<br>`+
+        `Readings per second: app sensor ${rate.native.length} · web motion ${rate.web.length} · web orientation ${rate.ori.length}<br>`+
+        `Raw x ${num(raw.x)} · y ${num(raw.y)} · z ${num(raw.z)}<br>`+
+        `Screen angle: <b>${f(Tilt.p)}</b> (0° = upright, minus = toward floor)<br>`+
+        `Level: ${Tilt.learned?f(Tilt.neutral):"0° (still learning, hold still)"} · from level: ${f(d)}<br>`+
+        `Scores at ${f(-Tilt.trig())} / ${f(Tilt.trig())} from level · ${Tilt.armed?"<b style='color:var(--green)'>ready</b>":"<b style='color:#f59e0b'>waiting for you to come back to level</b>"}<br>`+
+        `Right now this would be: <b>${Tilt.would==="ok"?"CORRECT":Tilt.would==="pass"?"PASS":"nothing"}</b>`;
+    if(Tilt.armed && $("ttFlash").className==="flash") $("ttFlash").textContent="Ready, tilt!";
   },100);
 }
 function ttShow(r){ if(!r) return; const f=$("ttFlash"); f.className="flash "+(r==="ok"?"good":"pass"); f.textContent=r==="ok"?"CORRECT":"PASS"; sfx(r==="ok"?"ding":"skip"); buzz(30);
